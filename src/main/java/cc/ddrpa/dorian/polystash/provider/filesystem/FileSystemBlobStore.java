@@ -18,6 +18,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
@@ -307,6 +308,36 @@ public class FileSystemBlobStore extends BlobStore {
                         e);
             }
         }
+    }
+
+    @Override
+    public Blob move(String sourceObjectName, String targetPrefix) throws GeneralPolyStashException {
+        Path sourcePath = objectCheck(sourceObjectName, true);
+        Pair<Path, String> targetPair = generateObjectName(targetPrefix);
+        Path targetPath = targetPair.getLeft();
+        String targetObjectName = targetPair.getRight();
+
+        Map<String, String> metadataAttributes = attributeHandler.readMetadataAttributes(sourcePath);
+        Map<String, String> userDefinedAttributes = attributeHandler.readUserDefinedAttributes(sourcePath);
+        try {
+            Files.move(sourcePath, targetPath);
+        } catch (FileAlreadyExistsException e) {
+            throw new AccessDeniedException(
+                    String.format("Failed to move object '%s': target object '%s' already exists",
+                            sourceObjectName, targetObjectName), e);
+        } catch (IOException e) {
+            throw new IOErrorOccursException(
+                    String.format("Failed to move object '%s' to target object '%s'",
+                            sourceObjectName, targetObjectName), e);
+        }
+
+        if (!metadataAttributes.isEmpty()) {
+            attributeHandler.writeMetadataAttributes(targetPath, metadataAttributes);
+        }
+        if (!userDefinedAttributes.isEmpty()) {
+            attributeHandler.writeUserDefinedAttributes(targetPath, userDefinedAttributes);
+        }
+        return stat(targetObjectName);
     }
 
     @Override

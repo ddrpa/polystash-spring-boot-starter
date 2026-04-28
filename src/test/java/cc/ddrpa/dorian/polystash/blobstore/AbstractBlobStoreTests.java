@@ -265,4 +265,41 @@ public abstract class AbstractBlobStoreTests {
         assertNotNull(blob);
         assertTrue(getBlobStore().exist(blob.getObjectName()));
     }
+
+    @Test
+    void moveSuccessTest() throws GeneralPolyStashException, IOException {
+        Map<String, String> userAttributes = new HashMap<>();
+        userAttributes.put("custom-key", "custom-value");
+        userAttributes.put("version", "1.0");
+
+        Blob source = getBlobStore().put("move/source",
+                "move-source.txt",
+                new ByteArrayPayload("Move test content".getBytes(StandardCharsets.UTF_8)),
+                userAttributes,
+                "text/plain");
+        Blob moved = getBlobStore().move(source.getObjectName(), "move/target");
+
+        assertNotNull(moved);
+        assertNotEquals(source.getObjectName(), moved.getObjectName());
+        assertTrue(moved.getObjectName().startsWith("move/target"));
+
+        assertFalse(getBlobStore().exist(source.getObjectName()));
+        assertTrue(getBlobStore().exist(moved.getObjectName()));
+
+        Blob movedStat = getBlobStore().stat(moved.getObjectName());
+        assertEquals("move-source.txt", movedStat.getReadableName());
+        assertEquals("text/plain", movedStat.getContentType());
+        assertEquals("custom-value", movedStat.getUserDefinedAttributes().get("custom-key"));
+        assertEquals("1.0", movedStat.getUserDefinedAttributes().get("version"));
+
+        Blob movedBlob = getBlobStore().get(moved.getObjectName());
+        String content = new String(movedBlob.getPayload().stream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals("Move test content", content);
+    }
+
+    @Test
+    void moveSourceNotFoundShouldFailTest() {
+        assertThrows(BlobNotFoundException.class, () ->
+                getBlobStore().move("move/source-not-exists.txt", "move/target"));
+    }
 }

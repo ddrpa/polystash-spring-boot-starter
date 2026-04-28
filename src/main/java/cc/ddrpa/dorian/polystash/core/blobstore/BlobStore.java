@@ -169,6 +169,20 @@ public abstract class BlobStore {
      */
     public abstract boolean exist(String objectName) throws GeneralPolyStashException;
 
+    /**
+     * 将指定对象移动到目标前缀下，并返回移动后的对象元数据。
+     * <p>
+     * 该操作会保留源对象的可迁移元数据（如 readableName、contentType、
+     * 用户自定义属性等，具体取决于存储后端实现）。
+     * 目标对象名称由实现根据 targetPrefix 自动生成，行为与 put() 一致。
+     *
+     * @param sourceObjectName 源对象名称（完整 objectName）
+     * @param targetPrefix     目标前缀（由实现自动生成目标 objectName）
+     * @return 移动成功后目标对象的元数据
+     * @throws GeneralPolyStashException 当移动失败时抛出
+     */
+    public abstract Blob move(String sourceObjectName, String targetPrefix) throws GeneralPolyStashException;
+
 //    /**
 //     * 获取指定对象的公共访问标识符。
 //     * <p>

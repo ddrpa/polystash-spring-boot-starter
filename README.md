@@ -262,6 +262,23 @@ public void deleteFileSilently(String objectName) throws GeneralPolyStashExcepti
 }
 ```
 
+### 移动文件
+
+`move(sourceObjectName, targetPrefix)` 会把源对象移动到目标前缀下，并自动生成新的对象名（UUID）。
+
+```java
+public Blob moveFile(String sourceObjectName) throws GeneralPolyStashException {
+    Blob moved = blobStore.move(sourceObjectName, "archive/2026/");
+    // moved.getObjectName() 是新对象名
+    return moved;
+}
+```
+
+说明：
+- `sourceObjectName` 与 `get()/exist()` 一样，传完整对象名
+- `targetPrefix` 与 `put()` 一样，只传前缀，目标对象名自动生成
+- 移动后会尽可能保留源对象元数据（如 `readableName`、`contentType`、`userDefinedAttributes`）
+
 ### 检查文件是否存在
 
 ```java
@@ -283,6 +300,7 @@ public boolean fileExists(String objectName) throws GeneralPolyStashException {
 | `list(prefix, listOptions)` | 列出指定前缀下的文件 |
 | `exist(objectName)` | 检查文件是否存在 |
 | `remove(objectName, silent)` | 删除文件 |
+| `move(sourceObjectName, targetPrefix)` | 移动文件，自动生成目标对象名并返回目标 Blob |
 
 ### Blob 属性
 

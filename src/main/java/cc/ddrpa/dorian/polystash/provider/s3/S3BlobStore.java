@@ -6,6 +6,7 @@ import cc.ddrpa.dorian.polystash.core.blob.payload.InputStreamPayload;
 import cc.ddrpa.dorian.polystash.core.blob.payload.Payload;
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStore;
 import cc.ddrpa.dorian.polystash.core.blobstore.ListOptions;
+import cc.ddrpa.dorian.polystash.core.exception.AccessDeniedException;
 import cc.ddrpa.dorian.polystash.core.exception.BlobNotFoundException;
 import cc.ddrpa.dorian.polystash.core.exception.GeneralPolyStashException;
 import cc.ddrpa.dorian.polystash.core.exception.IOErrorOccursException;
@@ -29,10 +30,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 public class S3BlobStore extends BlobStore {
@@ -193,6 +191,60 @@ public class S3BlobStore extends BlobStore {
         } catch (BlobNotFoundException e) {
             return false;
         }
+    }
+
+    @Override
+    public Blob move(String sourceObjectName, String targetPrefix) throws GeneralPolyStashException {
+        Blob sourceBlob = stat(sourceObjectName);
+        String targetObjectName = generateObjectName(targetPrefix);
+        if (exist(targetObjectName)) {
+            throw new AccessDeniedException(
+                    String.format("Failed to move object '%s': target object '%s' already exists",
+                            sourceObjectName, targetObjectName));
+        }
+
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (StringUtils.isNotBlank(sourceBlob.getContentType())) {
+            headers.put("Content-Type", sourceBlob.getContentType());
+        }
+        if (StringUtils.isNotBlank(sourceBlob.getReadableName())) {
+            headers.put("Content-Disposition", ContentDisposition.attachment(sourceBlob.getReadableName()));
+        }
+
+        Map<String, String> userMetadata = sourceBlob.getUserDefinedAttributes();
+        try {
+            CopyObjectArgs.Builder argsBuilder = CopyObjectArgs.builder()
+                    .bucket(bucket)
+                    .object(targetObjectName)
+                    .source(CopySource.builder()
+                            .bucket(bucket)
+                            .object(sourceObjectName)
+                            .build());
+            if (!headers.isEmpty()) {
+                argsBuilder.headers(headers);
+            }
+            if (userMetadata != null && !userMetadata.isEmpty()) {
+                argsBuilder.userMetadata(userMetadata);
+            }
+            minioClient.copyObject(argsBuilder.build());
+        } catch (ErrorResponseException e) {
+            throw new IOErrorOccursException(
+                    String.format("Failed to copy source object '%s' to target object '%s' in bucket '%s': %s",
+                            sourceObjectName, targetObjectName, bucket, e.errorResponse().message()), e);
+        } catch (Exception e) {
+            throw new IOErrorOccursException(
+                    String.format("Failed to copy source object '%s' to target object '%s' in bucket '%s'",
+                            sourceObjectName, targetObjectName, bucket), e);
+        }
+
+        try {
+            remove(sourceObjectName, false);
+        } catch (GeneralPolyStashException e) {
+            throw new IOErrorOccursException(
+                    String.format("Source object '%s' copied to '%s' but failed to delete source in bucket '%s'",
+                            sourceObjectName, targetObjectName, bucket), e);
+        }
+        return stat(targetObjectName);
     }
 
     /**
