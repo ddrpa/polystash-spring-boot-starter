@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
  * <p>
  * 主要功能包括：
  * <ul>
- *   <li>生成 inline 类型的 Content-Disposition 头部</li>
+ *   <li>生成 inline 类型的 Content-Disposition 头部，支持文件名编码</li>
  *   <li>生成 attachment 类型的 Content-Disposition 头部，支持文件名编码</li>
  *   <li>解析 Content-Disposition 头部，提取文件名信息</li>
  *   <li>自动处理文件名中的特殊字符，确保 HTTP 头部格式正确</li>
@@ -58,6 +58,19 @@ public class ContentDisposition {
     }
 
     /**
+     * 生成 inline 类型的 Content-Disposition 头部。
+     * <p>
+     * 根据文件名自动选择合适的格式，规则与 {@link #attachment(String)} 相同，
+     * 仅 disposition 类型为 inline。
+     *
+     * @param filename 要设置的文件名，可以为 null 或空字符串
+     * @return 格式化的 Content-Disposition 头部字符串
+     */
+    public static String inline(String filename) {
+        return disposition(INLINE, filename);
+    }
+
+    /**
      * 生成 attachment 类型的 Content-Disposition 头部。
      * <p>
      * 根据文件名自动选择合适的格式：
@@ -75,17 +88,24 @@ public class ContentDisposition {
      * @return 格式化的 Content-Disposition 头部字符串
      */
     public static String attachment(String filename) {
+        return disposition(ATTACHMENT, filename);
+    }
+
+    private static String disposition(String type, String filename) {
         if (StringUtils.isBlank(filename)) {
-            return ATTACHMENT;
+            return type;
         }
-        // if filename contains any character that should be encoded in URL, then encode it
-        if (filename.chars().anyMatch(
-                c -> c < 32 || c > 126 || c == 34 || c == 37 || c == 60 || c == 62 || c == 92 || c == 94
-                        || c == 96 || c == 123 || c == 124 || c == 125)) {
-            return String.format("attachment; filename*=UTF-8''%s",
+        if (requiresFilenameEncoding(filename)) {
+            return String.format("%s; filename*=UTF-8''%s", type,
                     URLEncoder.encode(filename, StandardCharsets.UTF_8));
         }
-        return String.format("attachment; filename=\"%s\"", filename);
+        return String.format("%s; filename=\"%s\"", type, filename);
+    }
+
+    private static boolean requiresFilenameEncoding(String filename) {
+        return filename.chars().anyMatch(
+                c -> c < 32 || c > 126 || c == 34 || c == 37 || c == 60 || c == 62 || c == 92 || c == 94
+                        || c == 96 || c == 123 || c == 124 || c == 125);
     }
 
     /**
