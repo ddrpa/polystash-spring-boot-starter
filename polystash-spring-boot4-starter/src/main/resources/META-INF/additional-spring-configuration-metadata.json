@@ -1,0 +1,71 @@
+{
+  "properties": [
+    {
+      "name": "polystash.primary",
+      "type": "java.lang.String",
+      "description": "指定默认（@Primary）BlobStore 名称。未配置时使用配置 map 中的第一个实例。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.PolyStashProperties"
+    },
+    {
+      "name": "polystash.blobstore",
+      "type": "java.util.Map<java.lang.String,cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties>",
+      "description": "具名 BlobStore 配置映射，key 为实例名称。Boot 4 下自动注册为同名 Bean。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.PolyStashProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.endpoint",
+      "type": "java.lang.String",
+      "description": "存储服务端点 URL。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.region",
+      "type": "java.lang.String",
+      "description": "存储服务区域。",
+      "defaultValue": "us-east-1",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.accessKey",
+      "type": "java.lang.String",
+      "description": "访问密钥 ID。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.secretKey",
+      "type": "java.lang.String",
+      "description": "访问密钥。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.bucket",
+      "type": "java.lang.String",
+      "description": "存储桶名称。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.pathStyleAccess",
+      "type": "java.lang.Boolean",
+      "description": "是否使用 path-style 访问。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.baseDir",
+      "type": "java.lang.String",
+      "description": "文件系统存储根目录。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.builder",
+      "type": "java.lang.String",
+      "description": "构建器类型：fs、s3 或自定义类全限定名。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.extra",
+      "type": "java.util.Map<java.lang.String,java.lang.String>",
+      "description": "扩展配置。",
+      "sourceType": "cc.ddrpa.dorian.polystash.core.config.FullBlobStoreProperties"
+    }
+  ]
+}

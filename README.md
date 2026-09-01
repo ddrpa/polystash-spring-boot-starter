@@ -12,17 +12,18 @@ PolyStash 解决以下场景的需求：
 
 ## 部署和迁移的注意事项
 
-Polystash 默认使用文件扩展属性（简称 `xattr`，由 `java.nio.file.attribute.UserDefinedFileAttributeView` 实现支持）存储文件的类型、原始文件名等信息，该功能需要底层操作系统、文件系统类型以及挂载选项的配合。
+Polystash 默认使用文件扩展属性（简称 `xattr`，由 `java.nio.file.attribute.UserDefinedFileAttributeView`
+实现支持）存储文件的类型、原始文件名等信息，该功能需要底层操作系统、文件系统类型以及挂载选项的配合。
 
 > 表格由 Google Gemini AI 生成，仅供参考，具体以官方文档为准
 
-|操作系统   |常见文件系统            |是否支持 UserDefinedFileAttributeView|实现机制                                                          |
-|-------|------------------|---------------------------------|--------------------------------------------------------------|
-|Windows|NTFS              |支持                               |使用 ADS (Alternate Data Streams) 实现                           |
-|       |FAT32 / exFAT     |不支持                              |文件系统本身不支持扩展属性                                                |
-|Linux  |ext4 / XFS / Btrfs|支持                               |使用内核提供的 xattr。需要挂载时开启 user_xattr（现代内核通常默认开启）                 |
-|       |NFS               |部分支持                             |取决于具体版本（如 NFSv4）和服务器配置                                       |
-|macOS  |APFS / HFS+       |JDK 17+ 支持                       |对应 macOS 的 com.apple.* 扩展属性。旧版 JDK（如 Java 8/11）在此平台上可能返回 null|
+| 操作系统 | 常见文件系统       | 是否支持 UserDefinedFileAttributeView | 实现机制                                                                            |
+|----------|--------------------|---------------------------------------|-------------------------------------------------------------------------------------|
+| Windows  | NTFS               | 支持                                  | 使用 ADS (Alternate Data Streams) 实现                                              |
+|          | FAT32 / exFAT      | 不支持                                | 文件系统本身不支持扩展属性                                                          |
+| Linux    | ext4 / XFS / Btrfs | 支持                                  | 使用内核提供的 xattr。需要挂载时开启 user_xattr（现代内核通常默认开启）             |
+|          | NFS                | 部分支持                              | 取决于具体版本（如 NFSv4）和服务器配置                                              |
+| macOS    | APFS / HFS+        | JDK 17+ 支持                          | 对应 macOS 的 com.apple.* 扩展属性。旧版 JDK（如 Java 8/11）在此平台上可能返回 null |
 
 如果在不同的环境中进行数据迁移，或传输协议 / 工具未支持此功能，则有较大概率丢失数据。对此有两个推荐的解决方案：
 
@@ -36,7 +37,8 @@ tar --xattrs -cvf archive.tar your_file
 
 2. 元数据 Sidecar
 
-实现 `cc.ddrpa.dorian.polystash.utils.filesystem.IAttributeHandler` 接口，自定义元数据的存储和读取逻辑，例如使用同名的 `.json` 或 `.meta` 文件存储属性。
+实现 `cc.ddrpa.dorian.polystash.utils.filesystem.IAttributeHandler` 接口，自定义元数据的存储和读取逻辑，例如使用同名的
+`.json` 或 `.meta` 文件存储属性。
 
 ## 核心概念
 
@@ -56,13 +58,13 @@ tar --xattrs -cvf archive.tar your_file
 
 ### 核心组件
 
-| 组件 | 职责 |
-|------|------|
-| `BlobStore` | 存储操作抽象类，定义 put/get/list/remove 等方法 |
-| `Blob` | 存储对象的元数据和内容载体 |
-| `Payload` | 数据载荷抽象，封装不同类型的输入数据 |
-| `BlobStoreHolder` | 管理多个 BlobStore 实例的容器 |
-| `BlobStoreBuilder` | 构建器接口，用于创建 BlobStore 实例 |
+| 组件               | 职责                                            |
+|--------------------|-------------------------------------------------|
+| `BlobStore`        | 存储操作抽象类，定义 put/get/list/remove 等方法 |
+| `Blob`             | 存储对象的元数据和内容载体                      |
+| `Payload`          | 数据载荷抽象，封装不同类型的输入数据            |
+| `BlobStoreHolder`  | 管理多个 BlobStore 实例的容器                   |
+| `BlobStoreBuilder` | 构建器接口，用于创建 BlobStore 实例             |
 
 ### 对象命名
 
@@ -75,20 +77,54 @@ tar --xattrs -cvf archive.tar your_file
 
 ## 安装
 
-在 `pom.xml` 中添加依赖：
+### Spring Boot 3.x
 
 ```xml
+
 <dependency>
     <groupId>cc.ddrpa.dorian.polystash</groupId>
     <artifactId>polystash-spring-boot-starter</artifactId>
-    <version>1.1.0-SNAPSHOT</version>
+    <version>1.2.0-SNAPSHOT</version>
 </dependency>
 ```
 
-要求：
+要求：Java 17+、Spring Boot 3.5+（兼容 3.x 应用）。
 
-- Java 17+
-- Spring Boot 3.5.x（兼容 3.x 应用）
+### Spring Boot 4.x
+
+```xml
+
+<dependency>
+    <groupId>cc.ddrpa.dorian.polystash</groupId>
+    <artifactId>polystash-spring-boot4-starter</artifactId>
+    <version>1.2.0-SNAPSHOT</version>
+</dependency>
+```
+
+要求：Java 17+、Spring Boot 4.0+。Boot 4 starter 会将各 `polystash.blobstore.<name>` **自动注册为具名 `BlobStore` Bean**（支持
+`@Qualifier` 注入与 `@Primary`）。
+
+### 纯 Java（无 Spring）
+
+```xml
+
+<dependency>
+    <groupId>cc.ddrpa.dorian.polystash</groupId>
+    <artifactId>polystash-core</artifactId>
+    <version>1.2.0-SNAPSHOT</version>
+</dependency>
+```
+
+使用 `S3BlobStoreBuilder` / `FileSystemBlobStoreBuilder` 或 `BlobStoreBootstrap` 手动构建实例。
+
+### 模块结构
+
+| 模块                             | 说明                                       |
+|----------------------------------|--------------------------------------------|
+| `polystash-core`                 | 存储抽象、fs/s3 实现、`BlobStoreBootstrap` |
+| `polystash-spring-boot-starter`  | Spring Boot 3 自动配置                     |
+| `polystash-spring-boot4-starter` | Spring Boot 4 自动配置（`BeanRegistrar`）  |
+| `polystash-bom`                  | 统一版本 BOM（可选 `import`）              |
 
 ## 配置
 
@@ -134,22 +170,22 @@ polystash:
 
 ### 文件系统存储配置
 
-| 属性 | 必填 | 说明 |
-|------|------|------|
-| `builder` | 是 | 固定值 `fs` |
-| `baseDir` | 是 | 存储根目录路径，支持相对路径和绝对路径 |
+| 属性      | 必填 | 说明                                   |
+|-----------|------|----------------------------------------|
+| `builder` | 是   | 固定值 `fs`                            |
+| `baseDir` | 是   | 存储根目录路径，支持相对路径和绝对路径 |
 
 ### S3 存储配置
 
-| 属性 | 必填 | 说明 |
-|------|------|------|
-| `builder` | 是 | 固定值 `s3` |
-| `endpoint` | 是 | 服务端点 URL，如 `https://s3.amazonaws.com` |
-| `bucket` | 是 | 存储桶名称 |
-| `accessKey` | 是 | 访问密钥 ID |
-| `secretKey` | 是 | 访问密钥 |
-| `region` | 否 | 区域，默认 `us-east-1` |
-| `pathStyleAccess` | 否 | 是否 path-style 访问，默认 `true`；endpoint 含 context-path 时强制 `true` |
+| 属性              | 必填 | 说明                                                                      |
+|-------------------|------|---------------------------------------------------------------------------|
+| `builder`         | 是   | 固定值 `s3`                                                               |
+| `endpoint`        | 是   | 服务端点 URL，如 `https://s3.amazonaws.com`                               |
+| `bucket`          | 是   | 存储桶名称                                                                |
+| `accessKey`       | 是   | 访问密钥 ID                                                               |
+| `secretKey`       | 是   | 访问密钥                                                                  |
+| `region`          | 否   | 区域，默认 `us-east-1`                                                    |
+| `pathStyleAccess` | 否   | 是否 path-style 访问，默认 `true`；endpoint 含 context-path 时强制 `true` |
 
 带 context-path 的端点示例（bucket 不要写进 endpoint）：
 
@@ -171,10 +207,10 @@ polystash:
 
 ## 使用
 
-### 注入 BlobStoreHolder（推荐）
+### 注入 BlobStoreHolder（Boot 3）
 
-PolyStash **不会**将各个 `BlobStore` 注册为独立 Spring Bean，也没有 primary / 非 primary 之分。
-所有实例都是具名的：名称即 `polystash.blobstore.<name>` 的 key。请注入 `BlobStoreHolder`，再按名称获取：
+Boot 3 starter **不会**将各个 `BlobStore` 注册为独立 Spring Bean。所有实例都是具名的：名称即
+`polystash.blobstore.<name>` 的 key。请注入 `BlobStoreHolder`，再按名称获取：
 
 ```java
 @Service
@@ -192,7 +228,29 @@ public class FileService {
 }
 ```
 
-> 不推荐直接注入 `BlobStore`：容器中不存在对应 Bean。未配置任何实例时，会自动提供名为 `default` 的文件系统存储，可通过 `holder.getBlobStore("default")` 获取。
+> 不推荐在 Boot 3 中直接注入 `BlobStore`：容器中不存在对应 Bean。未配置任何实例时，会自动提供名为 `default` 的文件系统存储，可通过 `holder.getBlobStore("default")` 获取。
+
+### 注入具名 BlobStore（Boot 4）
+
+Boot 4 starter 会自动将每个配置的 BlobStore 注册为同名 Spring Bean，可直接注入：
+
+```java
+
+@Service
+public class FileService {
+
+    private final BlobStore filesStore;
+    private final BlobStore attachmentStore;
+
+    public FileService(@Qualifier("files") BlobStore filesStore,
+                       @Qualifier("attachments") BlobStore attachmentStore) {
+        this.filesStore = filesStore;
+        this.attachmentStore = attachmentStore;
+    }
+}
+```
+
+仍可通过 `BlobStoreHolder` 按名获取。
 
 ### 存储文件
 
@@ -200,11 +258,11 @@ public class FileService {
 // 使用 MultipartFile
 public String saveUpload(MultipartFile file) throws GeneralPolyStashException {
     Blob blob = blobStore.put(
-        "uploads/",                              // 前缀路径
-        file.getOriginalFilename(),              // 可读文件名
-        new MultipartFilePayload(file),          // 数据载荷
-        Map.of("uploader", "user123"),           // 自定义属性
-        file.getContentType()                    // MIME 类型
+            "uploads/",                              // 前缀路径
+            file.getOriginalFilename(),              // 可读文件名
+            new MultipartFilePayload(file),          // 数据载荷
+            Map.of("uploader", "user123"),           // 自定义属性
+            file.getContentType()                    // MIME 类型
     );
     return blob.getObjectName();
 }
@@ -212,11 +270,11 @@ public String saveUpload(MultipartFile file) throws GeneralPolyStashException {
 // 使用字节数组
 public String saveBytes(byte[] data, String filename) throws GeneralPolyStashException {
     Blob blob = blobStore.put(
-        "data/",
-        filename,
-        new ByteArrayPayload(data),
-        Collections.emptyMap(),
-        "application/octet-stream"
+            "data/",
+            filename,
+            new ByteArrayPayload(data),
+            Collections.emptyMap(),
+            "application/octet-stream"
     );
     return blob.getObjectName();
 }
@@ -227,11 +285,11 @@ public String saveBytes(byte[] data, String filename) throws GeneralPolyStashExc
 ```java
 public void saveWithName(String objectName, byte[] data) throws GeneralPolyStashException {
     blobStore.putOrReplace(
-        objectName,                              // 指定的对象名称
-        "config.json",
-        new ByteArrayPayload(data),
-        Collections.emptyMap(),
-        "application/json"
+            objectName,                              // 指定的对象名称
+            "config.json",
+            new ByteArrayPayload(data),
+            Collections.emptyMap(),
+            "application/json"
     );
 }
 ```
@@ -291,6 +349,7 @@ public Blob moveFile(String sourceObjectName) throws GeneralPolyStashException {
 ```
 
 说明：
+
 - `sourceObjectName` 与 `get()/exist()` 一样，传完整对象名
 - `targetPrefix` 与 `put()` 一样，只传前缀，目标对象名自动生成
 - 移动后会尽可能保留源对象元数据（如 `readableName`、`contentType`、`userDefinedAttributes`）
@@ -307,50 +366,50 @@ public boolean fileExists(String objectName) throws GeneralPolyStashException {
 
 ### BlobStore 方法
 
-| 方法 | 说明 |
-|------|------|
-| `put(prefix, readableName, payload, attributes, contentType)` | 存储文件，自动生成对象名称 |
-| `putOrReplace(objectName, readableName, payload, attributes, contentType)` | 存储文件，使用指定的对象名称 |
-| `get(objectName)` | 获取文件内容和元数据 |
-| `stat(objectName)` | 仅获取元数据 |
-| `list(prefix, listOptions)` | 列出指定前缀下的文件 |
-| `exist(objectName)` | 检查文件是否存在 |
-| `remove(objectName, silent)` | 删除文件 |
-| `move(sourceObjectName, targetPrefix)` | 移动文件，自动生成目标对象名并返回目标 Blob |
+| 方法                                                                       | 说明                                        |
+|----------------------------------------------------------------------------|---------------------------------------------|
+| `put(prefix, readableName, payload, attributes, contentType)`              | 存储文件，自动生成对象名称                  |
+| `putOrReplace(objectName, readableName, payload, attributes, contentType)` | 存储文件，使用指定的对象名称                |
+| `get(objectName)`                                                          | 获取文件内容和元数据                        |
+| `stat(objectName)`                                                         | 仅获取元数据                                |
+| `list(prefix, listOptions)`                                                | 列出指定前缀下的文件                        |
+| `exist(objectName)`                                                        | 检查文件是否存在                            |
+| `remove(objectName, silent)`                                               | 删除文件                                    |
+| `move(sourceObjectName, targetPrefix)`                                     | 移动文件，自动生成目标对象名并返回目标 Blob |
 
 ### Blob 属性
 
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `objectName` | `String` | 对象唯一标识 |
-| `readableName` | `String` | 可读文件名 |
-| `length` | `long` | 文件大小（字节） |
-| `contentType` | `String` | MIME 类型 |
-| `lastModified` | `Instant` | 最后修改时间 |
-| `etag` | `String` | ETag 值 |
-| `checksum` | `String` | 校验和（仅文件系统存储） |
-| `checksumAlgorithm` | `String` | 校验和算法 |
-| `userDefinedAttributes` | `Map<String, String>` | 用户自定义属性 |
-| `payload` | `Payload` | 数据载荷 |
+| 属性                    | 类型                  | 说明                     |
+|-------------------------|-----------------------|--------------------------|
+| `objectName`            | `String`              | 对象唯一标识             |
+| `readableName`          | `String`              | 可读文件名               |
+| `length`                | `long`                | 文件大小（字节）         |
+| `contentType`           | `String`              | MIME 类型                |
+| `lastModified`          | `Instant`             | 最后修改时间             |
+| `etag`                  | `String`              | ETag 值                  |
+| `checksum`              | `String`              | 校验和（仅文件系统存储） |
+| `checksumAlgorithm`     | `String`              | 校验和算法               |
+| `userDefinedAttributes` | `Map<String, String>` | 用户自定义属性           |
+| `payload`               | `Payload`             | 数据载荷                 |
 
 ### Payload 类型
 
-| 类型 | 可重复读取 | 适用场景 |
-|------|------------|----------|
-| `ByteArrayPayload` | 是 | 内存中的字节数据 |
-| `FilePayload` | 是 | 本地文件 |
-| `InputStreamPayload` | 否 | 流式数据 |
-| `MultipartFilePayload` | 否 | Spring MVC 文件上传 |
+| 类型                   | 可重复读取 | 适用场景            |
+|------------------------|------------|---------------------|
+| `ByteArrayPayload`     | 是         | 内存中的字节数据    |
+| `FilePayload`          | 是         | 本地文件            |
+| `InputStreamPayload`   | 否         | 流式数据            |
+| `MultipartFilePayload` | 否         | Spring MVC 文件上传 |
 
 ### 异常类型
 
-| 异常 | 说明 |
-|------|------|
-| `GeneralPolyStashException` | 所有异常的基类 |
-| `BlobNotFoundException` | 对象不存在 |
-| `AccessDeniedException` | 访问被拒绝（如路径越界） |
-| `IOErrorOccursException` | IO 操作失败 |
-| `OperationNotSupportedException` | 操作不支持 |
+| 异常                             | 说明                     |
+|----------------------------------|--------------------------|
+| `GeneralPolyStashException`      | 所有异常的基类           |
+| `BlobNotFoundException`          | 对象不存在               |
+| `AccessDeniedException`          | 访问被拒绝（如路径越界） |
+| `IOErrorOccursException`         | IO 操作失败              |
+| `OperationNotSupportedException` | 操作不支持               |
 
 ## S3 扩展功能
 
@@ -366,14 +425,14 @@ String downloadUrl = s3Store.presignObjectUrlToGet("path/to/file", null);
 
 // 指定有效期
 String downloadUrl = s3Store.presignObjectUrlToGet(
-    "path/to/file", 
-    Duration.ofHours(1)
+        "path/to/file",
+        Duration.ofHours(1)
 );
 
 // 生成上传 URL
 String uploadUrl = s3Store.presignObjectUrlToPut(
-    "path/to/new-file",
-    Duration.ofMinutes(30)
+        "path/to/new-file",
+        Duration.ofMinutes(30)
 );
 ```
 
@@ -382,12 +441,12 @@ String uploadUrl = s3Store.presignObjectUrlToPut(
 ```java
 // 生成 POST 表单数据，用于浏览器直传
 Map<String, String> formData = s3Store.getPresignedPostFormData(
-    "uploads/image.jpg",           // 对象名称
-    Duration.ofHours(1),           // 有效期
-    "image/",                      // Content-Type 前缀限制
-    1024L,                         // 最小文件大小
-    10 * 1024 * 1024L              // 最大文件大小
-);
+                "uploads/image.jpg",           // 对象名称
+                Duration.ofHours(1),           // 有效期
+                "image/",                      // Content-Type 前缀限制
+                1024L,                         // 最小文件大小
+                10 * 1024 * 1024L              // 最大文件大小
+        );
 ```
 
 ### 访问底层客户端
@@ -424,7 +483,8 @@ S3Client s3Client = (S3Client) s3Store._raw();
 ### 自动配置
 
 - 应用启动时根据配置创建 BlobStore 实例，并由 `BlobStoreHolder` 统一管理
-- 推荐注入 `BlobStoreHolder` 获取存储实例；不会将各个 BlobStore 注册为独立 Bean
+- **Boot 3**：仅注册 `BlobStoreHolder`，通过 `holder.getBlobStore(name)` 获取实例
+- **Boot 4**：通过 Spring Framework 7 `BeanRegistrar` 自动注册具名 `BlobStore` Bean，并支持 `polystash.primary`
 - 未配置时提供默认的文件系统存储（builder: `fs`）
 
 ## 扩展
@@ -435,29 +495,29 @@ S3Client s3Client = (S3Client) s3Store._raw();
 
 ```java
 public class CustomBlobStoreBuilder implements BlobStoreBuilder {
-    
+
     public static final String TYPE = "custom";
-    
+
     private String blobStoreName;
     private FullBlobStoreProperties properties;
-    
+
     @Override
     public BlobStoreBuilder name(String blobStoreName) {
         this.blobStoreName = blobStoreName;
         return this;
     }
-    
+
     @Override
     public BlobStoreBuilder properties(FullBlobStoreProperties properties) {
         this.properties = properties;
         return this;
     }
-    
+
     @Override
     public void validate(FullBlobStoreProperties properties) {
         // 验证配置
     }
-    
+
     @Override
     public BlobStore build() throws GeneralPolyStashException {
         // 创建 BlobStore 实例
