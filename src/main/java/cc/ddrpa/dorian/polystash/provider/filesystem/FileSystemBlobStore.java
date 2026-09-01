@@ -11,7 +11,6 @@ import cc.ddrpa.dorian.polystash.utils.StringPool;
 import cc.ddrpa.dorian.polystash.utils.digest.SupportedChecksumAlgorithm;
 import cc.ddrpa.dorian.polystash.utils.digest.XXHash64MessageDigest;
 import cc.ddrpa.dorian.polystash.utils.filesystem.IAttributeHandler;
-import com.google.common.io.BaseEncoding;
 import org.apache.commons.io.input.BoundedInputStream;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -25,6 +24,7 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
@@ -247,7 +247,7 @@ public class FileSystemBlobStore extends BlobStore {
                     String.format("Failed to write blob data to file '%s' at path '%s'",
                             objectName, targetFilePath), e);
         }
-        String digestAsHexString = BaseEncoding.base16().lowerCase().encode(digest);
+        String digestAsHexString = HexFormat.of().formatHex(digest);
         blob.setLength(contentLength)
                 .setETag(digestAsHexString)
                 .setChecksum(digestAsHexString)

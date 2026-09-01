@@ -23,8 +23,8 @@ class MinIOBlobStoreTests extends AbstractBlobStoreTests {
         Assumptions.assumeTrue(SECRET_KEY != null && !SECRET_KEY.isEmpty(), "MINIO_SECRET_KEY is not set");
 
         if (Objects.isNull(blobStore)) {
-            blobStore = ((S3BlobStoreBuilder) new S3BlobStoreBuilder().name("minio"))
-                    .minio()
+            blobStore = new S3BlobStoreBuilder()
+                    .name("minio")
                     .endpoint(ENDPOINT)
                     .bucket(BUCKET)
                     .credentials(ACCESS_KEY, SECRET_KEY)

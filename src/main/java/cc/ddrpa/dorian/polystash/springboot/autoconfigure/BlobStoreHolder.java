@@ -2,6 +2,7 @@ package cc.ddrpa.dorian.polystash.springboot.autoconfigure;
 
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStore;
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStoreBuilder;
+import jakarta.annotation.PreDestroy;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
@@ -133,5 +134,21 @@ public class BlobStoreHolder {
                             blobStoreName, String.join(", ", blobStoreMap.keySet())));
         }
         return blobStore;
+    }
+
+    /**
+     * 关闭所有实现了 {@link AutoCloseable} 的 BlobStore（例如 S3 客户端）。
+     */
+    @PreDestroy
+    public void destroy() {
+        for (BlobStore blobStore : blobStoreMap.values()) {
+            if (blobStore instanceof AutoCloseable closeable) {
+                try {
+                    closeable.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        blobStoreMap.clear();
     }
 }

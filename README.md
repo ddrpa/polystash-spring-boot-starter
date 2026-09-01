@@ -81,14 +81,14 @@ tar --xattrs -cvf archive.tar your_file
 <dependency>
     <groupId>cc.ddrpa.dorian.polystash</groupId>
     <artifactId>polystash-spring-boot-starter</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.1.0-SNAPSHOT</version>
 </dependency>
 ```
 
 要求：
 
 - Java 17+
-- Spring Boot 3.x
+- Spring Boot 3.5.x（兼容 3.x 应用）
 
 ## 配置
 
@@ -149,6 +149,21 @@ polystash:
 | `accessKey` | 是 | 访问密钥 ID |
 | `secretKey` | 是 | 访问密钥 |
 | `region` | 否 | 区域，默认 `us-east-1` |
+| `pathStyleAccess` | 否 | 是否 path-style 访问，默认 `true`；endpoint 含 context-path 时强制 `true` |
+
+带 context-path 的端点示例（bucket 不要写进 endpoint）：
+
+```yaml
+polystash:
+  blobstore:
+    gateway-s3:
+      builder: s3
+      endpoint: https://example.net/context-path
+      bucket: my-bucket
+      accessKey: ${S3_ACCESS_KEY}
+      secretKey: ${S3_SECRET_KEY}
+      pathStyleAccess: true
+```
 
 ### 默认配置
 
@@ -378,8 +393,17 @@ Map<String, String> formData = s3Store.getPresignedPostFormData(
 ### 访问底层客户端
 
 ```java
-MinioClient minioClient = (MinioClient) s3Store._raw();
+import software.amazon.awssdk.services.s3.S3Client;
+
+S3Client s3Client = (S3Client) s3Store._raw();
 ```
+
+## 从 1.0.x 迁移到 1.1.x
+
+- S3 客户端由 MinIO Java SDK 改为 **AWS SDK for Java v2**（Apache 2.0）
+- `_raw()` 返回 `S3Client`，不再是 `MinioClient`
+- 已移除 `polystash.blobstore.*.credentials` 凭据文件配置，请改用 `accessKey` + `secretKey`
+- 已移除 `S3BlobStoreBuilder.minio()`，请直接使用 `S3BlobStoreBuilder` 链式 API
 
 ## 技术细节
 
@@ -392,8 +416,9 @@ MinioClient minioClient = (MinioClient) s3Store._raw();
 
 ### S3 存储
 
-- **客户端**：基于 MinIO Java SDK 实现，兼容所有 S3 协议的存储服务
-- **分片上传**：自动处理大文件分片，默认分片大小 5MB
+- **客户端**：基于 AWS SDK for Java v2，兼容 S3 协议的对象存储（MinIO、AWS S3、阿里云 OSS 等）
+- **context-path**：支持 `https://host/context-path` 形式端点，配合 `pathStyleAccess: true` 使用
+- **分片上传**：未知长度的流式上传自动走 multipart，分片大小 5MB
 - **Content-Disposition**：自动设置 `Content-Disposition` 头，保留原始文件名
 
 ### 自动配置

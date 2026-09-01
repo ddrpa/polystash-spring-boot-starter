@@ -53,6 +53,18 @@ public abstract class Payload<T> implements Closeable {
     public abstract InputStream stream() throws IOException;
 
     /**
+     * 返回载荷字节长度；未知时返回 {@code -1}。
+     * <p>
+     * 子类在能确定长度时应覆盖此方法（如字节数组、文件）。
+     * S3 上传在未知长度时会走 multipart。
+     *
+     * @return 字节长度，未知为 {@code -1}
+     */
+    public long length() {
+        return -1L;
+    }
+
+    /**
      * 返回原始数据内容。
      * <p>
      * 提供对原始数据的直接访问，适用于需要直接操作原始数据类型的场景。

@@ -1,11 +1,8 @@
 package cc.ddrpa.dorian.polystash.provider.s3;
 
 import cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties;
-import cc.ddrpa.dorian.polystash.utils.s3.ParseMinIOCredentialFromJSON;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.tuple.Pair;
 
-import java.io.File;
 import java.util.Objects;
 
 public class S3BlobStoreProperties {
@@ -32,6 +29,10 @@ public class S3BlobStoreProperties {
      * Bucket name of bucket
      */
     private String bucket;
+    /**
+     * Whether to use path-style access for S3 requests.
+     */
+    private Boolean pathStyleAccess;
 
     /**
      * 校验并转换为 S3 专用配置。
@@ -46,15 +47,8 @@ public class S3BlobStoreProperties {
                             BUILDER, fullProperties.getBuilder()));
         }
         S3BlobStoreProperties properties = new S3BlobStoreProperties();
-        if (StringUtils.isNoneBlank(fullProperties.getCredentials())) {
-            Pair<String, String> credentials = ParseMinIOCredentialFromJSON.parse(
-                    new File(fullProperties.getCredentials())).get();
-            properties.setAccessKey(credentials.getLeft());
-            properties.setSecretKey(credentials.getRight());
-        } else {
-            properties.setAccessKey(fullProperties.getAccessKey());
-            properties.setSecretKey(fullProperties.getSecretKey());
-        }
+        properties.setAccessKey(fullProperties.getAccessKey());
+        properties.setSecretKey(fullProperties.getSecretKey());
         properties.setEndpoint(fullProperties.getEndpoint());
         if (StringUtils.isBlank(fullProperties.getRegion())) {
             properties.setRegion("us-east-1");
@@ -62,6 +56,7 @@ public class S3BlobStoreProperties {
             properties.setRegion(fullProperties.getRegion());
         }
         properties.setBucket(fullProperties.getBucket());
+        properties.setPathStyleAccess(fullProperties.getPathStyleAccess());
         return properties;
     }
 
@@ -105,6 +100,14 @@ public class S3BlobStoreProperties {
         this.bucket = bucket;
     }
 
+    public Boolean getPathStyleAccess() {
+        return pathStyleAccess;
+    }
+
+    public void setPathStyleAccess(Boolean pathStyleAccess) {
+        this.pathStyleAccess = pathStyleAccess;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -114,12 +117,13 @@ public class S3BlobStoreProperties {
                 && Objects.equals(region, that.region)
                 && Objects.equals(accessKey, that.accessKey)
                 && Objects.equals(secretKey, that.secretKey)
-                && Objects.equals(bucket, that.bucket);
+                && Objects.equals(bucket, that.bucket)
+                && Objects.equals(pathStyleAccess, that.pathStyleAccess);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(endpoint, region, accessKey, secretKey, bucket);
+        return Objects.hash(endpoint, region, accessKey, secretKey, bucket, pathStyleAccess);
     }
 
     @Override
@@ -130,6 +134,7 @@ public class S3BlobStoreProperties {
                 ", accessKey='" + accessKey + '\'' +
                 ", secretKey='" + secretKey + '\'' +
                 ", bucket='" + bucket + '\'' +
+                ", pathStyleAccess=" + pathStyleAccess +
                 '}';
     }
 }

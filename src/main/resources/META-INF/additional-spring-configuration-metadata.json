@@ -9,7 +9,7 @@
     {
       "name": "polystash.blobstore.*.endpoint",
       "type": "java.lang.String",
-      "description": "存储服务端点 URL。对于 S3 兼容存储：https://minio.example.com:9000，对于 AWS S3：https://s3.amazonaws.com。",
+      "description": "存储服务端点 URL。例如 https://minio.example.com:9000 或带 context-path 的 https://example.net/context-path（不要把 bucket 写进 endpoint）。",
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
     },
     {
@@ -22,25 +22,25 @@
     {
       "name": "polystash.blobstore.*.accessKey",
       "type": "java.lang.String",
-      "description": "访问密钥 ID，与 secretKey 配合使用进行身份验证。如果使用 credentials 文件，则不需要此字段。",
+      "description": "访问密钥 ID，与 secretKey 配合使用进行身份验证。",
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
     },
     {
       "name": "polystash.blobstore.*.secretKey",
       "type": "java.lang.String",
-      "description": "访问密钥，与 accessKey 配合使用进行身份验证。如果使用 credentials 文件，则不需要此字段。",
-      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
-    },
-    {
-      "name": "polystash.blobstore.*.credentials",
-      "type": "java.lang.String",
-      "description": "凭证文件路径，JSON 格式的凭证文件路径。如果提供此字段，则不需要 accessKey 和 secretKey。",
+      "description": "访问密钥，与 accessKey 配合使用进行身份验证。",
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
     },
     {
       "name": "polystash.blobstore.*.bucket",
       "type": "java.lang.String",
       "description": "存储桶名称，S3 兼容存储和 AWS S3 的必需字段。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.pathStyleAccess",
+      "type": "java.lang.Boolean",
+      "description": "是否使用 path-style 访问（https://host/bucket/key）。未配置时默认 true；endpoint 含 context-path 时也会强制 path-style。访问 AWS S3 且需要 virtual-hosted 时可设为 false。",
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
     },
     {

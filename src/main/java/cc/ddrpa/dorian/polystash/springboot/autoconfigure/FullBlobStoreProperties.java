@@ -24,7 +24,9 @@ public class FullBlobStoreProperties {
     /**
      * OSS
      * <p>
-     * 服务端点 URL，例如 https://oss-cn-hangzhou.aliyuncs.com/，不要使用带 Bucket 的端点
+     * 服务端点 URL，例如 {@code https://oss-cn-hangzhou.aliyuncs.com/}
+     * 或带 context-path 的 {@code https://example.net/context-path}。
+     * 不要把 bucket 写进 endpoint。
      */
     private String endpoint;
 
@@ -38,23 +40,16 @@ public class FullBlobStoreProperties {
     /**
      * OSS
      * <p>
-     * 访问密钥 ID，如果使用 credentials 文件，则不需要此字段
+     * 访问密钥 ID
      */
     private String accessKey;
 
     /**
      * OSS
      * <p>
-     * 访问密钥，如果使用 credentials 文件，则不需要此字段
+     * 访问密钥
      */
     private String secretKey;
-
-    /**
-     * OSS
-     * <p>
-     * JSON 格式的凭证文件路径，如果提供此字段，则不需要 accessKey 和 secretKey
-     */
-    private String credentials;
 
     /**
      * OSS
@@ -62,6 +57,15 @@ public class FullBlobStoreProperties {
      * 存储桶名称
      */
     private String bucket;
+
+    /**
+     * OSS
+     * <p>
+     * 是否使用 path-style 访问（{@code https://host/bucket/key}）。
+     * 未配置时默认开启；endpoint 含 context-path 时也会强制 path-style。
+     * 访问真正的 AWS S3 且需要 virtual-hosted 风格时可设为 {@code false}。
+     */
+    private Boolean pathStyleAccess;
 
     /**
      * FileSystem
@@ -119,21 +123,21 @@ public class FullBlobStoreProperties {
         return this;
     }
 
-    public String getCredentials() {
-        return credentials;
-    }
-
-    public FullBlobStoreProperties setCredentials(String credentials) {
-        this.credentials = credentials;
-        return this;
-    }
-
     public String getBucket() {
         return bucket;
     }
 
     public FullBlobStoreProperties setBucket(String bucket) {
         this.bucket = bucket;
+        return this;
+    }
+
+    public Boolean getPathStyleAccess() {
+        return pathStyleAccess;
+    }
+
+    public FullBlobStoreProperties setPathStyleAccess(Boolean pathStyleAccess) {
+        this.pathStyleAccess = pathStyleAccess;
         return this;
     }
 
@@ -173,8 +177,8 @@ public class FullBlobStoreProperties {
                 && Objects.equals(region, that.region)
                 && Objects.equals(accessKey, that.accessKey)
                 && Objects.equals(secretKey, that.secretKey)
-                && Objects.equals(credentials, that.credentials)
                 && Objects.equals(bucket, that.bucket)
+                && Objects.equals(pathStyleAccess, that.pathStyleAccess)
                 && Objects.equals(baseDir, that.baseDir)
                 && Objects.equals(builder, that.builder)
                 && Objects.equals(extra, that.extra);
@@ -182,7 +186,7 @@ public class FullBlobStoreProperties {
 
     @Override
     public int hashCode() {
-        return Objects.hash(endpoint, region, accessKey, secretKey, credentials, bucket, baseDir, builder, extra);
+        return Objects.hash(endpoint, region, accessKey, secretKey, bucket, pathStyleAccess, baseDir, builder, extra);
     }
 
     @Override
@@ -192,8 +196,8 @@ public class FullBlobStoreProperties {
                 ", region='" + region + '\'' +
                 ", accessKey='" + accessKey + '\'' +
                 ", secretKey='" + secretKey + '\'' +
-                ", credentials='" + credentials + '\'' +
                 ", bucket='" + bucket + '\'' +
+                ", pathStyleAccess=" + pathStyleAccess +
                 ", baseDir='" + baseDir + '\'' +
                 ", builder='" + builder + '\'' +
                 ", extra=" + extra +
