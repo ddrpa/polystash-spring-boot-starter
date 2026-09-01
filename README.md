@@ -98,16 +98,11 @@ tar --xattrs -cvf archive.tar your_file
 
 ```yaml
 polystash:
-  # 指定主存储实例，未指定时使用配置中的第一个
-  primary: avatar
-  # 是否将 BlobStore 注册为 Spring Bean，默认 true
-  bean-registration: true
-  # 存储实例配置
+  # 存储实例配置（map key 为实例名称，必须通过 BlobStoreHolder 按名获取）
   blobstore:
-    # 实例名称，用于依赖注入时的 @Qualifier
-    avatar:
+    files:
       builder: fs
-      baseDir: /var/www/public/avatar
+      baseDir: /var/www/public/files
     attachments:
       builder: s3
       endpoint: https://minio.example.com:9000
@@ -116,11 +111,32 @@ polystash:
       secretKey: ${MINIO_SECRET_KEY}
 ```
 
+按环境切换实现时，保持同一实例名，只改 `builder` 与对应属性即可，例如：
+
+```yaml
+# application-local.yml
+polystash:
+  blobstore:
+    files:
+      builder: fs
+      baseDir: ./data/blobstore
+
+# application-prod.yml
+polystash:
+  blobstore:
+    files:
+      builder: s3
+      endpoint: https://oss-cn-hangzhou.aliyuncs.com
+      bucket: my-bucket
+      accessKey: ${OSS_ACCESS_KEY}
+      secretKey: ${OSS_SECRET_KEY}
+```
+
 ### 文件系统存储配置
 
 | 属性 | 必填 | 说明 |
 |------|------|------|
-| `builder` | 是 | 固定值 `fs` 或 `filesystem` |
+| `builder` | 是 | 固定值 `fs` |
 | `baseDir` | 是 | 存储根目录路径，支持相对路径和绝对路径 |
 
 ### S3 存储配置
@@ -140,43 +156,28 @@ polystash:
 
 ## 使用
 
-### 注入 BlobStore
+### 注入 BlobStoreHolder（推荐）
 
-通过 `@Qualifier` 注解指定要注入的存储实例：
+PolyStash **不会**将各个 `BlobStore` 注册为独立 Spring Bean，也没有 primary / 非 primary 之分。
+所有实例都是具名的：名称即 `polystash.blobstore.<name>` 的 key。请注入 `BlobStoreHolder`，再按名称获取：
 
 ```java
 @Service
 public class FileService {
-    
-    private final BlobStore avatarStore;
+
+    private final BlobStore filesStore;
     private final BlobStore attachmentStore;
-    
-    public FileService(
-            @Qualifier("avatar") BlobStore avatarStore,
-            @Qualifier("attachments") BlobStore attachmentStore) {
-        this.avatarStore = avatarStore;
-        this.attachmentStore = attachmentStore;
+
+    public FileService(BlobStoreHolder holder) {
+        // 名称与配置中 polystash.blobstore.<name> 的 key 一致
+        // local / prod 保持同一名称，只切换 builder 即可
+        this.filesStore = holder.getBlobStore("files");
+        this.attachmentStore = holder.getBlobStore("attachments");
     }
 }
 ```
 
-主存储实例可直接注入，无需 `@Qualifier`：
-
-```java
-@Autowired
-private BlobStore primaryStore;
-```
-
-### 通过 BlobStoreHolder 获取
-
-```java
-@Autowired
-private BlobStoreHolder holder;
-
-public void example() {
-    BlobStore store = holder.getBlobStore("avatar");
-}
-```
+> 不推荐直接注入 `BlobStore`：容器中不存在对应 Bean。未配置任何实例时，会自动提供名为 `default` 的文件系统存储，可通过 `holder.getBlobStore("default")` 获取。
 
 ### 存储文件
 
@@ -397,9 +398,9 @@ MinioClient minioClient = (MinioClient) s3Store._raw();
 
 ### 自动配置
 
-- 应用启动时自动扫描配置并创建 BlobStore 实例
-- 支持将 BlobStore 注册为 Spring Bean，可通过 `@Qualifier` 注入
-- 未配置时提供默认的文件系统存储
+- 应用启动时根据配置创建 BlobStore 实例，并由 `BlobStoreHolder` 统一管理
+- 推荐注入 `BlobStoreHolder` 获取存储实例；不会将各个 BlobStore 注册为独立 Bean
+- 未配置时提供默认的文件系统存储（builder: `fs`）
 
 ## 扩展
 

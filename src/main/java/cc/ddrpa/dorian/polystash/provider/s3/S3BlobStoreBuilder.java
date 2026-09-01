@@ -25,8 +25,7 @@ public class S3BlobStoreBuilder implements BlobStoreBuilder {
 
     @Override
     public BlobStoreBuilder properties(FullBlobStoreProperties fullBlobStoreProperties) {
-        S3BlobStoreProperties properties = S3BlobStoreProperties.validate(blobStoreName,
-                fullBlobStoreProperties);
+        S3BlobStoreProperties properties = S3BlobStoreProperties.validate(fullBlobStoreProperties);
         this.endpoint = properties.getEndpoint();
         this.bucket = properties.getBucket();
         this.accessKey = properties.getAccessKey();

@@ -71,7 +71,7 @@ public class FileSystemBlobStoreBuilder implements BlobStoreBuilder {
      */
     @Override
     public BlobStoreBuilder properties(FullBlobStoreProperties fullBlobStoreProperties) {
-        FileSystemBlobStoreProperties properties = FileSystemBlobStoreProperties.validate(blobStoreName,
+        FileSystemBlobStoreProperties properties = FileSystemBlobStoreProperties.validate(
                 fullBlobStoreProperties);
         this.properties = properties;
         return this;

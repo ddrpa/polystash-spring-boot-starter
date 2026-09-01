@@ -1,6 +1,5 @@
 package cc.ddrpa.dorian.polystash.provider.s3;
 
-import cc.ddrpa.dorian.polystash.core.blobstore.BlobStoreProperties;
 import cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties;
 import cc.ddrpa.dorian.polystash.utils.s3.ParseMinIOCredentialFromJSON;
 import org.apache.commons.lang3.StringUtils;
@@ -9,14 +8,10 @@ import org.apache.commons.lang3.tuple.Pair;
 import java.io.File;
 import java.util.Objects;
 
-public class S3BlobStoreProperties implements BlobStoreProperties {
+public class S3BlobStoreProperties {
 
     private static final String BUILDER = "s3";
-    private boolean primary = false;
-    /**
-     * Qualifier of bucket service，used for distinguishing while injecting
-     */
-    private String qualifier;
+
     /**
      * Endpoint of bucket
      */
@@ -39,13 +34,12 @@ public class S3BlobStoreProperties implements BlobStoreProperties {
     private String bucket;
 
     /**
-     * NEED_CHECK 配置检查
+     * 校验并转换为 S3 专用配置。
      *
-     * @param fullProperties
-     * @return
+     * @param fullProperties 完整配置
+     * @return S3 配置
      */
-    public static S3BlobStoreProperties validate(String qualifier,
-                                                 FullBlobStoreProperties fullProperties) {
+    public static S3BlobStoreProperties validate(FullBlobStoreProperties fullProperties) {
         if (!fullProperties.getBuilder().equalsIgnoreCase(BUILDER)) {
             throw new RuntimeException(
                     String.format("Configuration type mismatch: expected S3BlobStoreProperties (builder='%s') but got builder='%s'",
@@ -68,26 +62,7 @@ public class S3BlobStoreProperties implements BlobStoreProperties {
             properties.setRegion(fullProperties.getRegion());
         }
         properties.setBucket(fullProperties.getBucket());
-        properties.setQualifier(qualifier);
         return properties;
-    }
-
-    @Override
-    public boolean isPrimary() {
-        return primary;
-    }
-
-    public void setPrimary(boolean primary) {
-        this.primary = primary;
-    }
-
-    @Override
-    public String getQualifier() {
-        return qualifier;
-    }
-
-    public void setQualifier(String qualifier) {
-        this.qualifier = qualifier;
     }
 
     public String getEndpoint() {
@@ -135,19 +110,22 @@ public class S3BlobStoreProperties implements BlobStoreProperties {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         S3BlobStoreProperties that = (S3BlobStoreProperties) o;
-        return primary == that.primary && Objects.equals(qualifier, that.qualifier) && Objects.equals(endpoint, that.endpoint) && Objects.equals(region, that.region) && Objects.equals(accessKey, that.accessKey) && Objects.equals(secretKey, that.secretKey) && Objects.equals(bucket, that.bucket);
+        return Objects.equals(endpoint, that.endpoint)
+                && Objects.equals(region, that.region)
+                && Objects.equals(accessKey, that.accessKey)
+                && Objects.equals(secretKey, that.secretKey)
+                && Objects.equals(bucket, that.bucket);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(primary, qualifier, endpoint, region, accessKey, secretKey, bucket);
+        return Objects.hash(endpoint, region, accessKey, secretKey, bucket);
     }
 
     @Override
     public String toString() {
         return "S3BlobStoreProperties{" +
-                "qualifier='" + qualifier + '\'' +
-                ", endpoint='" + endpoint + '\'' +
+                "endpoint='" + endpoint + '\'' +
                 ", region='" + region + '\'' +
                 ", accessKey='" + accessKey + '\'' +
                 ", secretKey='" + secretKey + '\'' +

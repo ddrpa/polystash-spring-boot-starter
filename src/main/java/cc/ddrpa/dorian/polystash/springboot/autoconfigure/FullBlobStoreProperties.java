@@ -5,15 +5,12 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * BlobStore 完整配置属性类
- * 支持文件系统、S3兼容存储等多种存储类型的配置
+ * BlobStore 完整配置属性类。
+ * <p>
+ * 支持文件系统、S3 兼容存储等多种存储类型的配置。
+ * 实例名称由 {@code polystash.blobstore} 的 map key 决定，不在此类中配置。
  */
 public class FullBlobStoreProperties {
-    /**
-     * BlobStore 限定符
-     * 用于在依赖注入时区分不同的 BlobStore 实例
-     */
-    private String qualifier;
 
     /**
      * BlobStore 构建器类型
@@ -84,15 +81,6 @@ public class FullBlobStoreProperties {
 
     public FullBlobStoreProperties(String builder) {
         this.builder = builder;
-    }
-
-    public String getQualifier() {
-        return qualifier;
-    }
-
-    public FullBlobStoreProperties setQualifier(String qualifier) {
-        this.qualifier = qualifier;
-        return this;
     }
 
     public String getEndpoint() {
@@ -181,19 +169,26 @@ public class FullBlobStoreProperties {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         FullBlobStoreProperties that = (FullBlobStoreProperties) o;
-        return Objects.equals(qualifier, that.qualifier) && Objects.equals(endpoint, that.endpoint) && Objects.equals(region, that.region) && Objects.equals(accessKey, that.accessKey) && Objects.equals(secretKey, that.secretKey) && Objects.equals(credentials, that.credentials) && Objects.equals(bucket, that.bucket) && Objects.equals(baseDir, that.baseDir) && Objects.equals(builder, that.builder) && Objects.equals(extra, that.extra);
+        return Objects.equals(endpoint, that.endpoint)
+                && Objects.equals(region, that.region)
+                && Objects.equals(accessKey, that.accessKey)
+                && Objects.equals(secretKey, that.secretKey)
+                && Objects.equals(credentials, that.credentials)
+                && Objects.equals(bucket, that.bucket)
+                && Objects.equals(baseDir, that.baseDir)
+                && Objects.equals(builder, that.builder)
+                && Objects.equals(extra, that.extra);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(qualifier, endpoint, region, accessKey, secretKey, credentials, bucket, baseDir, builder, extra);
+        return Objects.hash(endpoint, region, accessKey, secretKey, credentials, bucket, baseDir, builder, extra);
     }
 
     @Override
     public String toString() {
         return "FullBlobStoreProperties{" +
-                "qualifier='" + qualifier + '\'' +
-                ", endpoint='" + endpoint + '\'' +
+                "endpoint='" + endpoint + '\'' +
                 ", region='" + region + '\'' +
                 ", accessKey='" + accessKey + '\'' +
                 ", secretKey='" + secretKey + '\'' +

@@ -1,22 +1,10 @@
 {
   "properties": [
     {
-      "name": "polystash.primary",
-      "type": "java.lang.String",
-      "description": "主 BlobStore 实例的名称。如果未指定，将使用第一个配置的 BlobStore 作为主实例。",
-      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.PolyStashProperties"
-    },
-    {
       "name": "polystash.blobstore",
       "type": "java.util.Map<java.lang.String,cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties>",
-      "description": "BlobStore 配置映射，key 为 BlobStore 名称，value 为配置属性。",
+      "description": "具名 BlobStore 配置映射，key 为实例名称，通过 BlobStoreHolder.getBlobStore(name) 获取。",
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.PolyStashProperties"
-    },
-    {
-      "name": "polystash.blobstore.*.qualifier",
-      "type": "java.lang.String",
-      "description": "BlobStore 限定符，用于在依赖注入时区分不同的 BlobStore 实例。",
-      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
     },
     {
       "name": "polystash.blobstore.*.endpoint",
