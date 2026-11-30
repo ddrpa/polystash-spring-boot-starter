@@ -3,6 +3,7 @@ package cc.ddrpa.dorian.polystash.utils.filesystem;
 import org.apache.commons.lang3.StringUtils;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
@@ -59,6 +60,11 @@ public interface IAttributeHandler {
      */
     String ATTR_CHECKSUM_ALGORITHM = "checksum-algorithm";
 
+    /**
+     * 对象过期时间（UTC 毫秒时间戳字符串）
+     */
+    String ATTR_EXPIRES_AT = "expires-at";
+
     static Optional<String> parseETag(Map<String, String> metadata) {
         return Optional.ofNullable(metadata.get(ATTR_ETAG));
     }
@@ -84,6 +90,23 @@ public interface IAttributeHandler {
         return Optional.ofNullable(metadata.get(ATTR_CHECKSUM_ALGORITHM));
     }
 
+    static Optional<Instant> parseExpiresAt(Map<String, String> metadata) {
+        String raw = metadata.get(ATTR_EXPIRES_AT);
+        if (StringUtils.isBlank(raw)) {
+            return Optional.empty();
+        }
+        String trimmed = raw.trim();
+        try {
+            return Optional.of(Instant.ofEpochMilli(Long.parseLong(trimmed)));
+        } catch (NumberFormatException ignored) {
+            try {
+                return Optional.of(Instant.parse(trimmed));
+            } catch (Exception ignoredAgain) {
+                return Optional.empty();
+            }
+        }
+    }
+
     /**
      * 读取文件的元数据属性。
      * <p>
@@ -105,6 +128,16 @@ public interface IAttributeHandler {
      * @param metadata 要设置的元数据键值对映射
      */
     void writeMetadataAttributes(Path filePath, Map<String, String> metadata);
+
+    /**
+     * 删除指定键名的系统元数据属性。
+     *
+     * @param filePath 文件路径
+     * @param key      元数据键名（不含 {@link #METADATA_ATTRIBUTE_PREFIX} 前缀）
+     */
+    default void removeMetadataAttribute(Path filePath, String key) {
+        // default no-op for backward compatibility
+    }
 
     /**
      * 设置文件的用户自定义属性。

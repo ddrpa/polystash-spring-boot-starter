@@ -37,6 +37,22 @@ public class UserDefinedFileAttributeViewHandler implements IAttributeHandler {
     }
 
     @Override
+    public void removeMetadataAttribute(Path filePath, String key) {
+        UserDefinedFileAttributeView view = Files.getFileAttributeView(filePath, UserDefinedFileAttributeView.class);
+        if (Objects.isNull(view)) {
+            return;
+        }
+        String attributeKey = METADATA_ATTRIBUTE_PREFIX + key;
+        try {
+            if (view.list().contains(attributeKey)) {
+                view.delete(attributeKey);
+            }
+        } catch (IOException e) {
+            logger.debug("Failed to delete attribute {} from path {}", attributeKey, filePath);
+        }
+    }
+
+    @Override
     public Map<String, String> readMetadataAttributes(Path filePath) {
         return getAttributes(filePath, METADATA_ATTRIBUTE_PREFIX);
     }

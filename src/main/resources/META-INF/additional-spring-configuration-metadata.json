@@ -38,6 +38,12 @@
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
     },
     {
+      "name": "polystash.blobstore.*.prefix",
+      "type": "java.lang.String",
+      "description": "可选的 S3 对象键前缀（如 temp/）。未设置时作用于整个 Bucket；设置后读写、列举、删除、移动、预签名及 Bucket Lifecycle Rule 均限定在该前缀下。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
+    },
+    {
       "name": "polystash.blobstore.*.pathStyleAccess",
       "type": "java.lang.Boolean",
       "description": "是否使用 path-style 访问（https://host/bucket/key）。未配置时默认 true；endpoint 含 context-path 时也会强制 path-style。访问 AWS S3 且需要 virtual-hosted 时可设为 false。",
@@ -60,6 +66,31 @@
       "type": "java.util.Map<java.lang.String,java.lang.String>",
       "description": "允许添加额外的配置供自定义实现访问，用于扩展配置，支持特定存储类型的额外参数。",
       "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.lifecycle",
+      "type": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.LifecycleProperties",
+      "description": "生命周期管理配置，包括 TTL 与定时过期清理。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.lifecycle.ttl",
+      "type": "java.time.Duration",
+      "description": "当前 BlobStore 内对象的统一 TTL（如 24h、7d）。为空表示永不过期。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.LifecycleProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.lifecycle.cleanup.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否启用自动过期清理。对文件系统（fs）存储：配置了 ttl 时默认 true，控制是否启动后台定时扫描清理线程；对 S3 存储：默认 false（不主动调用控制面 API），显式设为 true 且配置了 ttl 时会在启动时尝试向 S3 提交 Bucket Lifecycle Rule。",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.LifecycleProperties$CleanupProperties"
+    },
+    {
+      "name": "polystash.blobstore.*.lifecycle.cleanup.interval",
+      "type": "java.time.Duration",
+      "description": "内置定时过期清理的执行间隔（仅适用于文件系统存储，S3 存储不启动后台定时扫描）。",
+      "defaultValue": "8h",
+      "sourceType": "cc.ddrpa.dorian.polystash.springboot.autoconfigure.LifecycleProperties$CleanupProperties"
     }
   ],
   "hints": [

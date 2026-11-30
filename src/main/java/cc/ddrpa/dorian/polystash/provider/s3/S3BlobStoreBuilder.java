@@ -2,6 +2,7 @@ package cc.ddrpa.dorian.polystash.provider.s3;
 
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStore;
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStoreBuilder;
+import cc.ddrpa.dorian.polystash.core.lifecycle.LifecyclePolicy;
 import cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties;
 import org.springframework.util.StringUtils;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -22,10 +23,12 @@ public class S3BlobStoreBuilder implements BlobStoreBuilder {
     private String blobStoreName;
     private String endpoint;
     private String bucket;
+    private String prefix;
     private String accessKey;
     private String secretKey;
     private String region = "us-east-1";
     private Boolean pathStyleAccess;
+    private LifecyclePolicy lifecyclePolicy;
 
     @Override
     public S3BlobStoreBuilder name(String blobStoreName) {
@@ -38,10 +41,19 @@ public class S3BlobStoreBuilder implements BlobStoreBuilder {
         S3BlobStoreProperties properties = S3BlobStoreProperties.validate(fullBlobStoreProperties);
         this.endpoint = properties.getEndpoint();
         this.bucket = properties.getBucket();
+        this.prefix = properties.getPrefix();
         this.accessKey = properties.getAccessKey();
         this.secretKey = properties.getSecretKey();
         this.region = properties.getRegion();
         this.pathStyleAccess = properties.getPathStyleAccess();
+        if (fullBlobStoreProperties.getLifecycle() != null) {
+            this.lifecyclePolicy = fullBlobStoreProperties.getLifecycle().toLifecyclePolicy(false);
+        }
+        return this;
+    }
+
+    public S3BlobStoreBuilder lifecycle(LifecyclePolicy lifecyclePolicy) {
+        this.lifecyclePolicy = lifecyclePolicy;
         return this;
     }
 
@@ -52,6 +64,11 @@ public class S3BlobStoreBuilder implements BlobStoreBuilder {
 
     public S3BlobStoreBuilder bucket(String bucket) {
         this.bucket = bucket;
+        return this;
+    }
+
+    public S3BlobStoreBuilder prefix(String prefix) {
+        this.prefix = prefix;
         return this;
     }
 
@@ -115,8 +132,12 @@ public class S3BlobStoreBuilder implements BlobStoreBuilder {
                 .serviceConfiguration(s3Configuration)
                 .endpointOverride(endpointUri)
                 .build();
-        return new S3BlobStore(blobStoreName, endpoint, bucket, s3Client, s3Presigner,
+        S3BlobStore blobStore = new S3BlobStore(blobStoreName, endpoint, bucket, prefix, s3Client, s3Presigner,
                 accessKey, secretKey, awsRegion.id());
+        if (lifecyclePolicy != null) {
+            blobStore.configureLifecycle(lifecyclePolicy);
+        }
+        return blobStore;
     }
 
     boolean resolvePathStyleAccess(URI endpointUri) {
@@ -151,5 +172,6 @@ public class S3BlobStoreBuilder implements BlobStoreBuilder {
             throw new IllegalArgumentException(
                     String.format("S3 BlobStore '%s' 缺少认证信息，需要提供 accessKey + secretKey", blobStoreName));
         }
+        S3BlobStore.normalizeBasePrefix(properties.getPrefix());
     }
 }

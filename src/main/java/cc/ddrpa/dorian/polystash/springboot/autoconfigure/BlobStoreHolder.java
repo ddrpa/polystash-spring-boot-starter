@@ -5,6 +5,7 @@ import cc.ddrpa.dorian.polystash.core.blobstore.BlobStoreBuilder;
 import jakarta.annotation.PreDestroy;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -134,6 +135,15 @@ public class BlobStoreHolder {
                             blobStoreName, String.join(", ", blobStoreMap.keySet())));
         }
         return blobStore;
+    }
+
+    /**
+     * 获取所有已注册的具名 BlobStore 只读视图。
+     *
+     * @return 名称到 BlobStore 实例的不可变映射
+     */
+    public Map<String, BlobStore> getAllBlobStores() {
+        return Collections.unmodifiableMap(blobStoreMap);
     }
 
     /**

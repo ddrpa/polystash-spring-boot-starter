@@ -3,10 +3,15 @@ package cc.ddrpa.dorian.polystash.springboot.autoconfigure;
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStore;
 import cc.ddrpa.dorian.polystash.core.blobstore.BlobStoreBuilder;
 import cc.ddrpa.dorian.polystash.core.exception.GeneralPolyStashException;
+import cc.ddrpa.dorian.polystash.core.lifecycle.BlobStoreLifecycleManager;
 import cc.ddrpa.dorian.polystash.provider.filesystem.FileSystemBlobStoreBuilder;
+import cc.ddrpa.dorian.polystash.provider.s3.S3BlobStore;
 import cc.ddrpa.dorian.polystash.provider.s3.S3BlobStoreBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,17 +19,21 @@ import org.springframework.util.StringUtils;
 
 import java.util.Map;
 import java.util.SortedMap;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * PolyStash 自动配置类，负责根据配置文件创建具名 BlobStore 实例，并由
- * {@link BlobStoreHolder} 统一管理。
+ * {@link BlobStoreHolder} 统一管理，同时注册 {@link BlobStoreLifecycleManager}。
  *
  * @see PolyStashProperties
  * @see BlobStoreHolder
+ * @see BlobStoreLifecycleManager
  */
 @Configuration
 @EnableConfigurationProperties(PolyStashProperties.class)
 public class PolyStashAutoConfiguration {
+
+    public static final String LIFECYCLE_SCHEDULER_BEAN_NAME = "polyStashLifecycleScheduler";
 
     private static final Logger logger = LoggerFactory.getLogger(PolyStashAutoConfiguration.class);
 
@@ -69,6 +78,26 @@ public class PolyStashAutoConfiguration {
         return holder;
     }
 
+    /**
+     * 创建并启动生命周期管理器，负责定时清理调度及手动清理接口。
+     * <p>
+     * 默认使用 {@link BlobStoreLifecycleManager} 内部按需创建的隔离守护线程池，
+     * 不会自动复用宿主应用中未指定的通用线程池或 {@code TaskScheduler}。
+     * 如需使用自定义调度器，请显式注册名为或限定为 {@link #LIFECYCLE_SCHEDULER_BEAN_NAME}
+     * （{@code "polyStashLifecycleScheduler"}）的 {@link ScheduledExecutorService} Bean。
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean
+    public BlobStoreLifecycleManager blobStoreLifecycleManager(
+            BlobStoreHolder holder,
+            @Qualifier(LIFECYCLE_SCHEDULER_BEAN_NAME) ObjectProvider<ScheduledExecutorService> schedulerProvider) {
+        ScheduledExecutorService externalScheduler = schedulerProvider.getIfAvailable();
+        BlobStoreLifecycleManager manager = new BlobStoreLifecycleManager(
+                holder::getAllBlobStores, externalScheduler);
+        manager.start();
+        return manager;
+    }
+
     private void processBlobStoreConfiguration(BlobStoreHolder holder,
                                                String blobStoreName,
                                                FullBlobStoreProperties blobStoreProperties)
@@ -80,6 +109,11 @@ public class PolyStashAutoConfiguration {
             throw new IllegalArgumentException(
                     String.format("BlobStore '%s' 缺少必需的 'builder' 配置", blobStoreName));
         }
+        LifecycleProperties lifecycle = blobStoreProperties.getLifecycle();
+        if (lifecycle != null) {
+            lifecycle.validate(blobStoreName);
+        }
+
         BlobStoreBuilder blobStoreBuilder = createBlobStoreBuilder(builderType, holder);
         blobStoreBuilder.validate(blobStoreProperties);
 
@@ -87,13 +121,21 @@ public class PolyStashAutoConfiguration {
                 .name(blobStoreName)
                 .properties(blobStoreProperties)
                 .build();
+        if (lifecycle != null && !blobStore.getLifecyclePolicy().isActive()) {
+            boolean defaultCleanupEnabled = !(blobStore instanceof S3BlobStore) && lifecycle.getTtl() != null;
+            blobStore.configureLifecycle(lifecycle.toLifecyclePolicy(defaultCleanupEnabled));
+        }
         holder.registerBlobStore(blobStore);
     }
 
     private BlobStoreBuilder createBlobStoreBuilder(String builder, BlobStoreHolder holder) {
-        BlobStoreBuilder blobStoreBuilder = holder.getBlobStoreBuilder(builder);
-        if (blobStoreBuilder != null) {
-            return blobStoreBuilder;
+        try {
+            BlobStoreBuilder blobStoreBuilder = holder.getBlobStoreBuilder(builder);
+            if (blobStoreBuilder != null) {
+                return blobStoreBuilder;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // 按别名未命中，回退尝试将其作为全限定类名加载
         }
         try {
             Class<?> builderClass = Class.forName(builder);

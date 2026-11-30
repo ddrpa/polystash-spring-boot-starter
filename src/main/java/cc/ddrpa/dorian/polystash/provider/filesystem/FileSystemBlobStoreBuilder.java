@@ -4,6 +4,7 @@ import cc.ddrpa.dorian.polystash.core.blobstore.BlobStoreBuilder;
 import cc.ddrpa.dorian.polystash.core.exception.GeneralPolyStashException;
 import cc.ddrpa.dorian.polystash.core.exception.IOErrorOccursException;
 import cc.ddrpa.dorian.polystash.core.exception.OperationNotSupportedException;
+import cc.ddrpa.dorian.polystash.core.lifecycle.LifecyclePolicy;
 import cc.ddrpa.dorian.polystash.springboot.autoconfigure.FullBlobStoreProperties;
 import cc.ddrpa.dorian.polystash.utils.filesystem.IAttributeHandler;
 import cc.ddrpa.dorian.polystash.utils.filesystem.NOPHandler;
@@ -44,6 +45,7 @@ public class FileSystemBlobStoreBuilder implements BlobStoreBuilder {
 
     private String blobStoreName;
     private FileSystemBlobStoreProperties properties;
+    private LifecyclePolicy lifecyclePolicy;
 
     /**
      * 设置 BlobStore 的名称。
@@ -55,7 +57,7 @@ public class FileSystemBlobStoreBuilder implements BlobStoreBuilder {
      * @return 当前构建器实例，支持链式调用
      */
     @Override
-    public BlobStoreBuilder name(String blobStoreName) {
+    public FileSystemBlobStoreBuilder name(String blobStoreName) {
         this.blobStoreName = blobStoreName;
         return this;
     }
@@ -70,10 +72,21 @@ public class FileSystemBlobStoreBuilder implements BlobStoreBuilder {
      * @return 当前构建器实例，支持链式调用
      */
     @Override
-    public BlobStoreBuilder properties(FullBlobStoreProperties fullBlobStoreProperties) {
+    public FileSystemBlobStoreBuilder properties(FullBlobStoreProperties fullBlobStoreProperties) {
         FileSystemBlobStoreProperties properties = FileSystemBlobStoreProperties.validate(
                 fullBlobStoreProperties);
         this.properties = properties;
+        if (fullBlobStoreProperties.getLifecycle() != null) {
+            this.lifecyclePolicy = fullBlobStoreProperties.getLifecycle().toLifecyclePolicy();
+        }
+        return this;
+    }
+
+    /**
+     * 设置生命周期管理策略（TTL、过期清理）。
+     */
+    public FileSystemBlobStoreBuilder lifecycle(LifecyclePolicy lifecyclePolicy) {
+        this.lifecyclePolicy = lifecyclePolicy;
         return this;
     }
 
@@ -117,7 +130,11 @@ public class FileSystemBlobStoreBuilder implements BlobStoreBuilder {
         } else {
             attributeHandler = new NOPHandler();
         }
-        return new FileSystemBlobStore(blobStoreName, baseDir, attributeHandler);
+        FileSystemBlobStore blobStore = new FileSystemBlobStore(blobStoreName, baseDir, attributeHandler);
+        if (lifecyclePolicy != null) {
+            blobStore.configureLifecycle(lifecyclePolicy);
+        }
+        return blobStore;
     }
 
     /**

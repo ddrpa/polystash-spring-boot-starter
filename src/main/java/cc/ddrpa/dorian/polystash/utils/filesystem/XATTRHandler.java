@@ -39,6 +39,22 @@ public class XATTRHandler implements IAttributeHandler {
     }
 
     @Override
+    public void removeMetadataAttribute(Path filePath, String key) {
+        String attributeKey = METADATA_ATTRIBUTE_PREFIX + key;
+        try {
+            Process process = new ProcessBuilder()
+                    .command("/usr/bin/xattr", "-d", attributeKey, filePath.toString())
+                    .start();
+            process.waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.debug("Interrupted while deleting attribute {} from path {}", attributeKey, filePath);
+        } catch (IOException e) {
+            logger.debug("Failed to delete attribute {} from path {}", attributeKey, filePath);
+        }
+    }
+
+    @Override
     public void writeUserDefinedAttributes(Path filePath, Map<String, String> userDefinedAttributes) {
         setAttributes(filePath, USER_DEFINED_ATTRIBUTE_PREFIX, userDefinedAttributes);
     }

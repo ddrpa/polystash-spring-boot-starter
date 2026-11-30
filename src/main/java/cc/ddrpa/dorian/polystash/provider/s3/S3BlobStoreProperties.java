@@ -30,6 +30,10 @@ public class S3BlobStoreProperties {
      */
     private String bucket;
     /**
+     * Optional object key prefix for isolating objects in a shared bucket
+     */
+    private String prefix;
+    /**
      * Whether to use path-style access for S3 requests.
      */
     private Boolean pathStyleAccess;
@@ -56,6 +60,7 @@ public class S3BlobStoreProperties {
             properties.setRegion(fullProperties.getRegion());
         }
         properties.setBucket(fullProperties.getBucket());
+        properties.setPrefix(fullProperties.getPrefix());
         properties.setPathStyleAccess(fullProperties.getPathStyleAccess());
         return properties;
     }
@@ -100,6 +105,14 @@ public class S3BlobStoreProperties {
         this.bucket = bucket;
     }
 
+    public String getPrefix() {
+        return prefix;
+    }
+
+    public void setPrefix(String prefix) {
+        this.prefix = prefix;
+    }
+
     public Boolean getPathStyleAccess() {
         return pathStyleAccess;
     }
@@ -118,12 +131,13 @@ public class S3BlobStoreProperties {
                 && Objects.equals(accessKey, that.accessKey)
                 && Objects.equals(secretKey, that.secretKey)
                 && Objects.equals(bucket, that.bucket)
+                && Objects.equals(prefix, that.prefix)
                 && Objects.equals(pathStyleAccess, that.pathStyleAccess);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(endpoint, region, accessKey, secretKey, bucket, pathStyleAccess);
+        return Objects.hash(endpoint, region, accessKey, secretKey, bucket, prefix, pathStyleAccess);
     }
 
     @Override
@@ -134,6 +148,7 @@ public class S3BlobStoreProperties {
                 ", accessKey='" + accessKey + '\'' +
                 ", secretKey='" + secretKey + '\'' +
                 ", bucket='" + bucket + '\'' +
+                ", prefix='" + prefix + '\'' +
                 ", pathStyleAccess=" + pathStyleAccess +
                 '}';
     }

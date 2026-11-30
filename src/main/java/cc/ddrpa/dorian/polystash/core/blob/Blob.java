@@ -1,7 +1,8 @@
 package cc.ddrpa.dorian.polystash.core.blob;
 
 import cc.ddrpa.dorian.polystash.core.blob.payload.Payload;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -72,9 +73,15 @@ public class Blob {
     private Payload payload;
 
     /**
-     * 对象的 Payload 是否可重复读取
+     * 对象的载荷是否可重复读取
      */
     private boolean isRepeatable = false;
+
+    /**
+     * 对象的过期时间点；{@code null} 表示永不过期
+     */
+    @Nullable
+    private Instant expiresAt;
 
     /**
      * 检查 Blob 对象是否包含有效载荷
@@ -258,7 +265,7 @@ public class Blob {
      * @param userDefinedAttributes 要设置的用户自定义属性映射
      * @return 当前 Blob 实例，支持链式调用
      */
-    public Blob setUserDefinedAttributes(@NotNull Map<String, String> userDefinedAttributes) {
+    public Blob setUserDefinedAttributes(@NonNull Map<String, String> userDefinedAttributes) {
         this.userDefinedAttributes = userDefinedAttributes;
         return this;
     }
@@ -278,7 +285,7 @@ public class Blob {
      * @param payload 要设置的文件载荷对象
      * @return 当前 Blob 实例，支持链式调用
      */
-    public Blob setPayload(@NotNull Payload payload) {
+    public Blob setPayload(@NonNull Payload payload) {
         this.payload = payload;
         this.isRepeatable = payload.isRepeatable();
         return this;
@@ -298,5 +305,43 @@ public class Blob {
     public Blob setRepeatable(boolean repeatable) {
         this.isRepeatable = repeatable;
         return this;
+    }
+
+    /**
+     * 获取 Blob 对象的过期时间点。
+     *
+     * @return 过期时间点，永不过期返回 null
+     */
+    @Nullable
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    /**
+     * 设置过期时间点，支持链式调用。
+     *
+     * @param expiresAt 过期时间点，null 表示永不过期
+     * @return 当前 Blob 实例，支持链式调用
+     */
+    public Blob setExpiresAt(@Nullable Instant expiresAt) {
+        this.expiresAt = expiresAt;
+        return this;
+    }
+
+    /**
+     * 判断当前对象相对系统当前时间是否已过期。
+     */
+    public boolean isExpired() {
+        return isExpired(Instant.now());
+    }
+
+    /**
+     * 判断当前对象相对指定参考时间点是否已过期。
+     */
+    public boolean isExpired(Instant referenceTime) {
+        if (expiresAt == null) {
+            return false;
+        }
+        return !referenceTime.isBefore(expiresAt);
     }
 }

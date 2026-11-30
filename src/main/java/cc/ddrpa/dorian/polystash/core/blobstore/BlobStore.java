@@ -4,9 +4,15 @@ import cc.ddrpa.dorian.polystash.core.blob.Blob;
 import cc.ddrpa.dorian.polystash.core.blob.BlobResult;
 import cc.ddrpa.dorian.polystash.core.blob.payload.Payload;
 import cc.ddrpa.dorian.polystash.core.exception.GeneralPolyStashException;
+import cc.ddrpa.dorian.polystash.core.lifecycle.CleanupPolicy;
+import cc.ddrpa.dorian.polystash.core.lifecycle.CleanupReport;
+import cc.ddrpa.dorian.polystash.core.lifecycle.LifecyclePolicy;
 import org.apache.commons.lang3.NotImplementedException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 抽象 Blob 存储类，定义了对象存储的基本操作接口。
@@ -17,6 +23,7 @@ import java.util.Map;
  *   <li>Blob 的增删改查操作</li>
  *   <li>目录列表和遍历</li>
  *   <li>元数据管理</li>
+ *   <li>生命周期管理（TTL、过期清理）</li>
  *   <li>公共访问 URL 生成</li>
  * </ul>
  * <p>
@@ -30,6 +37,9 @@ public abstract class BlobStore {
                 String.format("No public access identifier handler implemented for blob store '%s' and object '%s'",
                         ctx.getBlobStoreName(), objectName));
     };
+
+    protected LifecyclePolicy lifecyclePolicy = LifecyclePolicy.disabled();
+    protected final AtomicBoolean cleanupRunning = new AtomicBoolean(false);
 
     /**
      * 构造函数，初始化 BlobStore 实例。
@@ -47,6 +57,32 @@ public abstract class BlobStore {
      */
     public String getBlobStoreName() {
         return context.getBlobStoreName();
+    }
+
+    /**
+     * 获取当前生效的生命周期策略。
+     */
+    public LifecyclePolicy getLifecyclePolicy() {
+        return lifecyclePolicy;
+    }
+
+    /**
+     * 配置当前 BlobStore 的生命周期策略（TTL、过期清理）。
+     *
+     * @param policy 生命周期策略
+     * @return 当前 BlobStore 实例，支持链式调用
+     */
+    public BlobStore configureLifecycle(LifecyclePolicy policy) {
+        this.lifecyclePolicy = policy != null ? policy : LifecyclePolicy.disabled();
+        return this;
+    }
+
+    /**
+     * 当前 BlobStore 是否需要由 {@link cc.ddrpa.dorian.polystash.core.lifecycle.BlobStoreLifecycleManager}
+     * 调度后台定时扫描清理任务。
+     */
+    public boolean requiresScheduledCleanup() {
+        return lifecyclePolicy.getCleanup().isEnabled();
     }
 
     /**
@@ -92,7 +128,7 @@ public abstract class BlobStore {
      * 获取指定名称的 Blob 对象。
      * <p>
      * 根据对象名称从存储中检索对应的 Blob 对象，包括其元数据和内容。
-     * 如果对象不存在，将抛出相应的异常。
+     * 如果对象不存在或已过期，将抛出相应的异常。
      *
      * @param objectName 要获取的对象名称
      * @return 包含对象信息和内容的 Blob 实例
@@ -102,9 +138,6 @@ public abstract class BlobStore {
 
     /**
      * 将数据存储到指定的前缀路径下。
-     * <p>
-     * 将提供的数据内容存储到存储系统中，支持自定义元数据和内容类型。
-     * 如果指定前缀的目录不存在，将自动创建。
      *
      * @param prefix                存储路径的前缀
      * @param readableName          人类可读的文件名
@@ -118,10 +151,7 @@ public abstract class BlobStore {
             throws GeneralPolyStashException;
 
     /**
-     * 将数据存储到指定的前缀路径下。
-     * <p>
-     * 将提供的数据内容存储到存储系统中，支持自定义元数据和内容类型。
-     * 如果指定前缀的目录不存在，将自动创建。
+     * 将数据存储到指定对象名称位置（若存在则覆盖）。
      *
      * @param objectName            对象名称，如果存在则覆盖
      * @param readableName          人类可读的文件名
@@ -183,16 +213,60 @@ public abstract class BlobStore {
      */
     public abstract Blob move(String sourceObjectName, String targetPrefix) throws GeneralPolyStashException;
 
-//    /**
-//     * 获取指定对象的公共访问标识符。
-//     * <p>
-//     * 通过配置的处理器生成对象的公共访问标识符，通常是 URL 或访问链接。
-//     * 如果未配置处理器，将抛出 NotImplementedException。
-//     *
-//     * @param objectName 要生成公共访问标识符的对象名称
-//     * @return 对象的公共访问标识符（通常是 URL）
-//     */
-//    public String getPublicAccessIdentifier(String objectName) {
-//        return publicAccessIdentifierHandler.get(context, objectName);
-//    }
+    /**
+     * 清理当前 BlobStore 中的所有已过期对象。
+     *
+     * @return 清理执行报告
+     * @throws GeneralPolyStashException 清理失败时抛出
+     */
+    public CleanupReport cleanupExpired() throws GeneralPolyStashException {
+        Instant startedAt = lifecyclePolicy.getClock().instant();
+        if (!lifecyclePolicy.isActive()) {
+            return CleanupReport.empty(getBlobStoreName(), startedAt);
+        }
+        if (!cleanupRunning.compareAndSet(false, true)) {
+            return CleanupReport.empty(getBlobStoreName(), startedAt);
+        }
+        long scanned = 0;
+        long expired = 0;
+        long deleted = 0;
+        long failed = 0;
+        long reclaimed = 0;
+        boolean truncated = false;
+        int maxDeletes = CleanupPolicy.DEFAULT_MAX_DELETES_PER_RUN;
+        try {
+            for (BlobResult result : list("", ListOptions.withDefault())) {
+                try {
+                    Blob blob = result.get();
+                    scanned++;
+                    if (lifecyclePolicy.isExpired(blob.getExpiresAt())) {
+                        expired++;
+                        if (maxDeletes > 0 && deleted >= maxDeletes) {
+                            truncated = true;
+                            break;
+                        }
+                        long size = Math.max(0L, blob.getLength());
+                        remove(blob.getObjectName(), true);
+                        deleted++;
+                        reclaimed += size;
+                    }
+                } catch (Exception e) {
+                    failed++;
+                }
+            }
+            CleanupReport report = new CleanupReport(
+                    getBlobStoreName(),
+                    scanned,
+                    expired,
+                    deleted,
+                    failed,
+                    reclaimed,
+                    truncated,
+                    startedAt,
+                    Duration.between(startedAt, lifecyclePolicy.getClock().instant()));
+            return report;
+        } finally {
+            cleanupRunning.set(false);
+        }
+    }
 }

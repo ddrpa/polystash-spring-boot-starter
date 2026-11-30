@@ -61,6 +61,14 @@ public class FullBlobStoreProperties {
     /**
      * OSS
      * <p>
+     * 可选的对象键前缀（如 {@code temp/}）。未设置时作用于整个 Bucket；
+     * 设置后 S3 读写、列举、删除、移动、预签名及 Bucket Lifecycle Rule 均限定在该前缀下。
+     */
+    private String prefix;
+
+    /**
+     * OSS
+     * <p>
      * 是否使用 path-style 访问（{@code https://host/bucket/key}）。
      * 未配置时默认开启；endpoint 含 context-path 时也会强制 path-style。
      * 访问真正的 AWS S3 且需要 virtual-hosted 风格时可设为 {@code false}。
@@ -79,6 +87,11 @@ public class FullBlobStoreProperties {
      * 用于扩展配置，支持特定存储类型的额外参数
      */
     private Map<String, String> extra = new LinkedHashMap<>();
+
+    /**
+     * 生命周期管理配置（TTL、过期清理）
+     */
+    private LifecycleProperties lifecycle;
 
     public FullBlobStoreProperties() {
     }
@@ -132,6 +145,15 @@ public class FullBlobStoreProperties {
         return this;
     }
 
+    public String getPrefix() {
+        return prefix;
+    }
+
+    public FullBlobStoreProperties setPrefix(String prefix) {
+        this.prefix = prefix;
+        return this;
+    }
+
     public Boolean getPathStyleAccess() {
         return pathStyleAccess;
     }
@@ -168,6 +190,15 @@ public class FullBlobStoreProperties {
         return this;
     }
 
+    public LifecycleProperties getLifecycle() {
+        return lifecycle;
+    }
+
+    public FullBlobStoreProperties setLifecycle(LifecycleProperties lifecycle) {
+        this.lifecycle = lifecycle;
+        return this;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -178,15 +209,17 @@ public class FullBlobStoreProperties {
                 && Objects.equals(accessKey, that.accessKey)
                 && Objects.equals(secretKey, that.secretKey)
                 && Objects.equals(bucket, that.bucket)
+                && Objects.equals(prefix, that.prefix)
                 && Objects.equals(pathStyleAccess, that.pathStyleAccess)
                 && Objects.equals(baseDir, that.baseDir)
                 && Objects.equals(builder, that.builder)
-                && Objects.equals(extra, that.extra);
+                && Objects.equals(extra, that.extra)
+                && Objects.equals(lifecycle, that.lifecycle);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(endpoint, region, accessKey, secretKey, bucket, pathStyleAccess, baseDir, builder, extra);
+        return Objects.hash(endpoint, region, accessKey, secretKey, bucket, prefix, pathStyleAccess, baseDir, builder, extra, lifecycle);
     }
 
     @Override
@@ -197,10 +230,12 @@ public class FullBlobStoreProperties {
                 ", accessKey='" + accessKey + '\'' +
                 ", secretKey='" + secretKey + '\'' +
                 ", bucket='" + bucket + '\'' +
+                ", prefix='" + prefix + '\'' +
                 ", pathStyleAccess=" + pathStyleAccess +
                 ", baseDir='" + baseDir + '\'' +
                 ", builder='" + builder + '\'' +
                 ", extra=" + extra +
+                ", lifecycle=" + lifecycle +
                 '}';
     }
 }
